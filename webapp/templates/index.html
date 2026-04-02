@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AD Audit Report Generator</title>
+<style>
+  :root {
+    --primary:       #1e3a5f;
+    --primary-mid:   #1d4ed8;
+    --primary-light: #3b82f6;
+    --accent:        #06b6d4;
+    --bg:            #f0f4f8;
+    --surface:       #ffffff;
+    --border:        #e2e8f0;
+    --text:          #1e293b;
+    --text-muted:    #64748b;
+    --radius:        12px;
+    --shadow:        0 4px 24px rgba(30,58,95,0.10);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Top Bar ── */
+  header {
+    background: var(--primary);
+    color: white;
+    padding: 0 40px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  }
+  header .logo { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+  header .logo span { color: var(--accent); }
+  header nav { margin-left: auto; display: flex; gap: 24px; }
+  header nav a { color: rgba(255,255,255,0.75); text-decoration: none; font-size: 14px; transition: color 0.2s; }
+  header nav a:hover { color: white; }
+
+  /* ── Hero ── */
+  .hero {
+    background: linear-gradient(135deg, var(--primary) 0%, #1d4ed8 60%, #0ea5e9 100%);
+    padding: 80px 40px 100px;
+    text-align: center;
+    color: white;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: "";
+    position: absolute; inset: 0;
+    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.04'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  }
+  .hero h1 { font-size: 40px; font-weight: 800; margin-bottom: 12px; position: relative; }
+  .hero p { font-size: 18px; color: rgba(255,255,255,0.8); max-width: 520px; margin: 0 auto 10px; position: relative; }
+  .hero .badge-row {
+    display: flex; gap: 12px; justify-content: center;
+    margin-top: 24px; position: relative;
+  }
+  .hero-badge {
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.25);
+    padding: 6px 16px; border-radius: 999px;
+    font-size: 13px; backdrop-filter: blur(4px);
+  }
+
+  /* ── Main Content ── */
+  .content {
+    flex: 1;
+    max-width: 860px;
+    margin: -48px auto 60px;
+    padding: 0 24px;
+    width: 100%;
+  }
+
+  /* ── Upload Card ── */
+  .upload-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 40px;
+    position: relative;
+  }
+  .upload-card h2 { font-size: 20px; font-weight: 700; margin-bottom: 8px; color: var(--primary); }
+  .upload-card .subtitle { color: var(--text-muted); font-size: 14px; margin-bottom: 28px; }
+
+  /* Drop zone */
+  .drop-zone {
+    border: 2px dashed #cbd5e1;
+    border-radius: var(--radius);
+    padding: 48px 24px;
+    text-align: center;
+    transition: all 0.2s;
+    cursor: pointer;
+    background: #f8fafc;
+    position: relative;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--primary-light);
+    background: #eff6ff;
+  }
+  .drop-zone input[type="file"] {
+    position: absolute; inset: 0;
+    opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .drop-icon { font-size: 48px; margin-bottom: 12px; }
+  .drop-title { font-size: 18px; font-weight: 600; color: var(--primary); margin-bottom: 6px; }
+  .drop-sub { font-size: 13px; color: var(--text-muted); }
+  .drop-sub strong { color: var(--primary-light); }
+
+  /* File chosen state */
+  .file-chosen {
+    display: none;
+    align-items: center; gap: 16px;
+    background: #f0fdf4; border: 1px solid #86efac;
+    border-radius: 8px; padding: 16px 20px; margin-top: 16px;
+  }
+  .file-chosen .file-icon { font-size: 28px; }
+  .file-chosen .file-info .name { font-weight: 600; font-size: 14px; }
+  .file-chosen .file-info .size { font-size: 12px; color: var(--text-muted); }
+  .file-chosen .remove-btn {
+    margin-left: auto; background: none; border: 1px solid #fca5a5;
+    color: #dc2626; padding: 4px 12px; border-radius: 6px;
+    cursor: pointer; font-size: 12px; transition: all 0.15s;
+  }
+  .file-chosen .remove-btn:hover { background: #fef2f2; }
+
+  /* Submit button */
+  .btn-submit {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; padding: 16px;
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-mid) 100%);
+    color: white; font-size: 16px; font-weight: 600;
+    border: none; border-radius: var(--radius);
+    cursor: pointer; margin-top: 24px;
+    transition: opacity 0.2s, transform 0.1s;
+    letter-spacing: 0.3px;
+  }
+  .btn-submit:hover { opacity: 0.92; }
+  .btn-submit:active { transform: scale(0.99); }
+  .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Progress */
+  .progress-wrap { display: none; margin-top: 20px; }
+  .progress-bar-outer {
+    height: 6px; background: #e2e8f0;
+    border-radius: 999px; overflow: hidden;
+  }
+  .progress-bar-inner {
+    height: 100%;
+    background: linear-gradient(90deg, var(--primary-light), var(--accent));
+    border-radius: 999px;
+    animation: progress-anim 1.5s ease-in-out infinite;
+    width: 60%;
+  }
+  @keyframes progress-anim {
+    0%   { margin-left: -60%; }
+    100% { margin-left: 100%; }
+  }
+  .progress-label { text-align: center; font-size: 13px; color: var(--text-muted); margin-top: 8px; }
+
+  /* Error */
+  .error-box {
+    display: none;
+    background: #fef2f2; border: 1px solid #fca5a5;
+    border-radius: 8px; padding: 14px 16px;
+    margin-top: 16px; font-size: 13px; color: #dc2626;
+  }
+
+  /* ── How It Works ── */
+  .how-it-works {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 36px 40px;
+    margin-top: 24px;
+  }
+  .how-it-works h3 { font-size: 18px; font-weight: 700; color: var(--primary); margin-bottom: 20px; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 20px; }
+  .step { text-align: center; padding: 16px; }
+  .step-num {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--primary), var(--primary-mid));
+    color: white; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 16px; margin: 0 auto 10px;
+  }
+  .step h4 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .step p { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+
+  /* ── Structure Preview ── */
+  .structure-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 36px 40px;
+    margin-top: 24px;
+  }
+  .structure-card h3 { font-size: 18px; font-weight: 700; color: var(--primary); margin-bottom: 16px; }
+  .tree {
+    background: #0f172a; color: #e2e8f0;
+    padding: 20px; border-radius: 8px;
+    font-family: "SF Mono", "Fira Code", monospace; font-size: 12px;
+    line-height: 1.8;
+  }
+  .tree .dir { color: #7dd3fc; }
+  .tree .file { color: #86efac; }
+  .tree .optional { color: #94a3b8; }
+
+  /* ── Footer ── */
+  footer {
+    text-align: center;
+    padding: 24px;
+    font-size: 12px;
+    color: var(--text-muted);
+    border-top: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div>🛡️</div>
+  <div class="logo">AD<span>Audit</span></div>
+  <nav>
+    <a href="#how-it-works">How it works</a>
+    <a href="#structure">File structure</a>
+  </nav>
+</header>
+
+<!-- Hero -->
+<div class="hero">
+  <h1>Active Directory Audit<br>Report Generator</h1>
+  <p>Upload your PowerShell audit ZIP and get a professional HTML security report in seconds.</p>
+  <div class="badge-row">
+    <span class="hero-badge">🔒 Risk Scoring</span>
+    <span class="hero-badge">📊 Security Findings</span>
+    <span class="hero-badge">📁 All Sections</span>
+    <span class="hero-badge">🔍 Full-Text Search</span>
+  </div>
+</div>
+
+<!-- Content -->
+<div class="content">
+
+  <!-- Upload Card -->
+  <div class="upload-card">
+    <h2>Generate Report</h2>
+    <p class="subtitle">Upload a ZIP archive containing the audit output files from Malik's PowerShell scripts.</p>
+
+    <form id="uploadForm" enctype="multipart/form-data">
+
+      <!-- Drop zone -->
+      <div class="drop-zone" id="dropZone">
+        <input type="file" name="zipfile" id="fileInput" accept=".zip">
+        <div class="drop-icon">📦</div>
+        <div class="drop-title">Drop your ZIP here</div>
+        <div class="drop-sub">or <strong>click to browse</strong> — .zip files only, max 100 MB</div>
+      </div>
+
+      <!-- File chosen indicator -->
+      <div class="file-chosen" id="fileChosen">
+        <span class="file-icon">🗜️</span>
+        <div class="file-info">
+          <div class="name" id="chosenName"></div>
+          <div class="size" id="chosenSize"></div>
+        </div>
+        <button type="button" class="remove-btn" id="removeBtn">✕ Remove</button>
+      </div>
+
+      <!-- Submit -->
+      <button type="submit" class="btn-submit" id="submitBtn" disabled>
+        <span>⚡</span> Generate Report
+      </button>
+
+      <!-- Progress -->
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-bar-outer"><div class="progress-bar-inner"></div></div>
+        <div class="progress-label">Processing audit data — this may take a few seconds…</div>
+      </div>
+
+      <!-- Error -->
+      <div class="error-box" id="errorBox"></div>
+
+    </form>
+  </div>
+
+  <!-- How It Works -->
+  <div class="how-it-works" id="how-it-works">
+    <h3>How it works</h3>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <h4>Run PowerShell</h4>
+        <p>Execute Malik's AD audit scripts on the target domain controller. Output is saved to <code>C:\Audit\</code>.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <h4>Create ZIP</h4>
+        <p>Compress the <code>C:\Audit\</code> folder contents into a single ZIP archive and transfer it.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <h4>Upload here</h4>
+        <p>Drop or select your ZIP. The parser automatically detects the directory structure.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <h4>Get Report</h4>
+        <p>A standalone HTML report is returned — risk scores, findings, full searchable data.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Expected Structure -->
+  <div class="structure-card" id="structure">
+    <h3>Expected ZIP structure</h3>
+    <div class="tree">
+<span class="dir">Audit/</span>
+├── <span class="file">ADUserCount.txt</span>
+├── <span class="file">ADUserCountEnable.txt</span>
+├── <span class="file">ADUserCountDisabled.txt</span>
+├── <span class="file">ADGroupCount.txt</span>
+├── <span class="file">ADComputerCount.txt</span>
+├── <span class="file">DCdiag.txt</span>
+├── <span class="dir">AdditionalChecks/</span>
+│   ├── <span class="file">WeakEncryptionAccounts.txt</span>
+│   ├── <span class="file">GroupMembers_DomainAdmins.txt</span>
+│   ├── <span class="file">GroupMembers_EnterpriseAdmins.txt</span>
+│   ├── <span class="file">KerberosPolicy.txt</span>
+│   ├── <span class="file">StaleComputers_90Days.txt</span>
+│   ├── <span class="file">DNS_StaleRecords.txt</span>
+│   └── <span class="file">AllGPOReports.xml</span>
+├── <span class="dir">DNS/</span>           <span class="optional"># any .txt files</span>
+├── <span class="dir">GPO/</span>           <span class="optional"># any .txt/.xml files</span>
+├── <span class="dir">OU/</span>            <span class="optional"># any .txt files</span>
+├── <span class="dir">Domain/</span>        <span class="optional"># DomainInfo.txt etc.</span>
+├── <span class="dir">Forest/</span>
+├── <span class="dir">Replication/</span>
+└── <span class="dir">ServiceAccounts/</span>
+    </div>
+    <p style="margin-top:12px;font-size:12px;color:var(--text-muted);">
+      All sections are optional — the report adapts to whichever files are present.
+      Files not matching any known section are included under <em>General Audit Output</em>.
+    </p>
+  </div>
+
+</div>
+
+<!-- Footer -->
+<footer>
+  AD Audit Report Generator &nbsp;·&nbsp; Powered by Python &amp; Flask &nbsp;·&nbsp; For authorized security assessments only
+</footer>
+
+<script>
+  const input    = document.getElementById('fileInput');
+  const dropZone = document.getElementById('dropZone');
+  const chosen   = document.getElementById('fileChosen');
+  const cName    = document.getElementById('chosenName');
+  const cSize    = document.getElementById('chosenSize');
+  const removeBtn= document.getElementById('removeBtn');
+  const submitBtn= document.getElementById('submitBtn');
+  const form     = document.getElementById('uploadForm');
+  const progress = document.getElementById('progressWrap');
+  const errorBox = document.getElementById('errorBox');
+
+  function formatBytes(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+    return (b/1048576).toFixed(1) + ' MB';
+  }
+
+  function setFile(file) {
+    if (!file) return;
+    cName.textContent = file.name;
+    cSize.textContent = formatBytes(file.size);
+    chosen.style.display = 'flex';
+    submitBtn.disabled = false;
+    errorBox.style.display = 'none';
+  }
+
+  input.addEventListener('change', () => { if (input.files[0]) setFile(input.files[0]); });
+
+  // Drag & drop
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault(); dropZone.classList.remove('drag-over');
+    const f = e.dataTransfer.files[0];
+    if (f && f.name.toLowerCase().endsWith('.zip')) {
+      // Override the input files
+      const dt = new DataTransfer();
+      dt.items.add(f);
+      input.files = dt.files;
+      setFile(f);
+    } else {
+      showError('Please drop a .zip file.');
+    }
+  });
+
+  removeBtn.addEventListener('click', () => {
+    input.value = '';
+    chosen.style.display = 'none';
+    submitBtn.disabled = true;
+  });
+
+  function showError(msg) {
+    errorBox.textContent = '⚠️ ' + msg;
+    errorBox.style.display = 'block';
+  }
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!input.files[0]) { showError('Please select a ZIP file first.'); return; }
+
+    submitBtn.disabled = true;
+    progress.style.display = 'block';
+    errorBox.style.display = 'none';
+
+    const fd = new FormData();
+    fd.append('zipfile', input.files[0]);
+
+    try {
+      const res = await fetch('/upload', { method: 'POST', body: fd });
+      if (res.ok) {
+        const blob = await res.blob();
+        const url  = URL.createObjectURL(blob);
+        // Open report in new tab
+        window.open(url, '_blank');
+        // Also offer download
+        const a = document.createElement('a');
+        a.href = url; a.download = 'AD_Audit_Report.html';
+        a.click();
+      } else {
+        const data = await res.json().catch(() => ({ error: 'Unknown error' }));
+        showError(data.error || 'Processing failed.');
+      }
+    } catch (err) {
+      showError('Network error: ' + err.message);
+    } finally {
+      submitBtn.disabled = false;
+      progress.style.display = 'none';
+    }
+  });
+</script>
+
+</body>
+</html>

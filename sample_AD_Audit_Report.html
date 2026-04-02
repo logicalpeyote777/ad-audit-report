@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AD Audit Report — contoso.local</title>
+<style>
+  :root {
+    --primary: #1e3a5f;
+    --primary-light: #2563eb;
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --text-muted: #64748b;
+    --good: #16a34a;
+    --warn: #d97706;
+    --bad:  #dc2626;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ── Layout ── */
+  .layout { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 260px; min-width: 260px;
+    background: var(--primary);
+    color: #e2e8f0;
+    padding: 0;
+    position: sticky; top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+  .sidebar-header {
+    padding: 24px 20px 16px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .sidebar-header .logo { font-size: 20px; font-weight: 700; color: #fff; }
+  .sidebar-header .domain { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+  .sidebar nav { padding: 12px 0; }
+  .sidebar nav a {
+    display: block; padding: 9px 20px;
+    color: #cbd5e1; text-decoration: none;
+    font-size: 13px; transition: background 0.15s;
+  }
+  .sidebar nav a:hover { background: rgba(255,255,255,0.08); color: #fff; }
+  .sidebar nav .nav-section {
+    padding: 14px 20px 4px;
+    font-size: 10px; text-transform: uppercase;
+    letter-spacing: 0.1em; color: #64748b; font-weight: 600;
+  }
+  .main { flex: 1; padding: 32px; overflow-x: hidden; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px; margin-bottom: 24px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .card-title {
+    font-size: 16px; font-weight: 600;
+    color: var(--primary); margin-bottom: 16px;
+    border-bottom: 2px solid var(--border); padding-bottom: 10px;
+  }
+
+  /* ── Header ── */
+  .report-header {
+    background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+    color: white; padding: 32px;
+    border-radius: var(--radius); margin-bottom: 24px;
+  }
+  .report-header h1 { font-size: 26px; font-weight: 700; }
+  .report-header .meta { color: rgba(255,255,255,0.75); font-size: 13px; margin-top: 6px; }
+  .report-header .overall-badge {
+    display: inline-block;
+    padding: 8px 20px; border-radius: 999px;
+    font-size: 22px; font-weight: 700;
+    background: #ef4444; color: white;
+    margin-top: 16px;
+  }
+
+  /* ── KPI Grid ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 16px; margin-bottom: 24px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 16px; text-align: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .kpi-value { font-size: 28px; font-weight: 700; color: var(--primary); }
+  .kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 4px; }
+
+  /* ── Score bars ── */
+  .score-row {
+    display: flex; align-items: center;
+    gap: 12px; margin-bottom: 12px;
+  }
+  .score-label { width: 180px; font-size: 13px; font-weight: 500; flex-shrink: 0; }
+  .score-bar-wrap {
+    flex: 1; height: 10px;
+    background: #e2e8f0; border-radius: 999px; overflow: hidden;
+  }
+  .score-bar { height: 100%; border-radius: 999px; transition: width 0.3s; }
+  .score-val { width: 160px; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+  .score-good { color: var(--good); }
+  .score-warn { color: var(--warn); }
+  .score-bad  { color: var(--bad);  }
+
+  /* ── Findings ── */
+  .finding {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; border-radius: 6px;
+    margin-bottom: 8px; border-left: 4px solid transparent;
+  }
+  .finding-critical { background: #fef2f2; border-color: #dc2626; }
+  .finding-high     { background: #fff7ed; border-color: #ea580c; }
+  .finding-warning  { background: #fffbeb; border-color: #d97706; }
+  .finding-info     { background: #eff6ff; border-color: #2563eb; }
+  .badge {
+    display: inline-block; padding: 2px 8px;
+    border-radius: 4px; font-size: 10px;
+    font-weight: 700; color: white; flex-shrink: 0;
+  }
+  .finding-cat { font-weight: 600; font-size: 12px; color: var(--text-muted); flex-shrink: 0; }
+  .finding-msg { font-size: 13px; }
+
+  /* ── Search ── */
+  .search-wrap { margin-bottom: 24px; }
+  .search-wrap input {
+    width: 100%; padding: 12px 16px;
+    border: 1px solid var(--border); border-radius: var(--radius);
+    font-size: 14px; outline: none; background: var(--surface);
+  }
+  .search-wrap input:focus { border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+
+  /* ── Sections ── */
+  .audit-section { margin-bottom: 32px; }
+  .audit-section h2 {
+    font-size: 18px; font-weight: 700;
+    color: white; background: var(--primary);
+    padding: 12px 20px; border-radius: var(--radius);
+    margin-bottom: 12px;
+  }
+  .file-block {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    margin-bottom: 8px; overflow: hidden;
+  }
+  .file-block summary {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 16px; cursor: pointer;
+    background: #f8fafc; font-weight: 500;
+    list-style: none;
+    transition: background 0.15s;
+  }
+  .file-block summary::-webkit-details-marker { display: none; }
+  .file-block summary::before {
+    content: "▶"; margin-right: 8px;
+    font-size: 10px; color: var(--text-muted);
+    transition: transform 0.2s;
+  }
+  .file-block[open] summary::before { transform: rotate(90deg); }
+  .file-block summary:hover { background: #e2e8f0; }
+  .file-name { font-size: 13px; color: var(--primary); }
+  .file-size { font-size: 11px; color: var(--text-muted); }
+  .file-content { padding: 0 16px 16px; }
+  pre {
+    background: #0f172a; color: #e2e8f0;
+    padding: 16px; border-radius: 6px;
+    overflow-x: auto; font-size: 12px;
+    line-height: 1.7; margin-top: 12px;
+    white-space: pre-wrap; word-break: break-word;
+  }
+
+  /* ── Print ── */
+  @media print {
+    .sidebar { display: none; }
+    .main { padding: 16px; }
+    details { display: block; }
+    .file-content { display: block; }
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">🛡️ AD Audit</div>
+      <div class="domain">contoso.local</div>
+    </div>
+    <nav>
+      <div class="nav-section">Overview</div>
+      <a href="#summary">📊 Executive Summary</a>
+      <a href="#findings">⚠️ Findings</a>
+      <a href="#scores">📈 Risk Scores</a>
+      <div class="nav-section">Sections</div>
+      <li><a href="#General_Audit_Output">🗂️ General Audit Output</a></li>
+<li><a href="#Additional_Security_Checks">🔒 Additional Security Checks</a></li>
+<li><a href="#Group_Policy_Configuration">📋 Group Policy Configuration</a></li>
+<li><a href="#OU_Structure___Delegation">🏢 OU Structure &amp; Delegation</a></li>
+<li><a href="#Service_Account_Analysis">⚙️ Service Account Analysis</a></li>
+<li><a href="#Replication_Health___SYSVOL">🔄 Replication Health &amp; SYSVOL</a></li>
+<li><a href="#Domain_Configuration">🏠 Domain Configuration</a></li>
+<li><a href="#Forest___Schema">🌲 Forest &amp; Schema</a></li>
+
+    </nav>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main">
+
+    <!-- Header -->
+    <div class="report-header">
+      <h1>Active Directory Audit Report</h1>
+      <div class="meta">Generated: 2026-04-02 08:07:22 &nbsp;|&nbsp; Domain: contoso.local</div>
+      <div class="overall-badge">66/100 — High Risk</div>
+    </div>
+
+    <!-- KPI row -->
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-value">347</div><div class="kpi-label">Total Users</div></div>
+      <div class="kpi"><div class="kpi-value" style="color:var(--good)">289</div><div class="kpi-label">Enabled Users</div></div>
+      <div class="kpi"><div class="kpi-value" style="color:var(--warn)">58</div><div class="kpi-label">Disabled Users</div></div>
+      <div class="kpi"><div class="kpi-value">142</div><div class="kpi-label">Groups</div></div>
+      <div class="kpi"><div class="kpi-value">203</div><div class="kpi-label">Computers</div></div>
+    </div>
+
+    <!-- Summary -->
+    <div id="summary" class="card">
+      <div class="card-title">📊 Executive Summary</div>
+      <p>This report provides a comprehensive analysis of the Active Directory environment.
+      The overall security posture has been assessed across 7 categories with an
+      aggregate risk score of <strong>66/100</strong> (High Risk).</p>
+    </div>
+
+    <!-- Findings -->
+    <div id="findings" class="card">
+      <div class="card-title">⚠️ Security Findings</div>
+      
+            <div class="finding finding-warning">
+              <span class="badge" style="background:#d97706">MEDIUM</span>
+              <span class="finding-cat">User Accounts</span>
+              <span class="finding-msg">58 disabled user account(s) present</span>
+            </div>
+            <div class="finding finding-high">
+              <span class="badge" style="background:#ea580c">HIGH</span>
+              <span class="finding-cat">User Accounts</span>
+              <span class="finding-msg">Disabled accounts exceed 10% of total (17%)</span>
+            </div>
+            <div class="finding finding-critical">
+              <span class="badge" style="background:#dc2626">CRITICAL</span>
+              <span class="finding-cat">User Accounts</span>
+              <span class="finding-msg">2 account(s) using weak encryption (DES/RC4)</span>
+            </div>
+            <div class="finding finding-high">
+              <span class="badge" style="background:#ea580c">HIGH</span>
+              <span class="finding-cat">Privileged Groups</span>
+              <span class="finding-msg">Domain Admins has 7 members (&gt;5 — review recommended)</span>
+            </div>
+            <div class="finding finding-info">
+              <span class="badge" style="background:#2563eb">INFO</span>
+              <span class="finding-cat">Privileged Groups</span>
+              <span class="finding-msg">Enterprise Admins has 2 member(s)</span>
+            </div>
+            <div class="finding finding-warning">
+              <span class="badge" style="background:#d97706">MEDIUM</span>
+              <span class="finding-cat">Password &amp; Kerberos</span>
+              <span class="finding-msg">Minimum password length is 8 (recommend ≥12)</span>
+            </div>
+            <div class="finding finding-info">
+              <span class="badge" style="background:#2563eb">INFO</span>
+              <span class="finding-cat">Password &amp; Kerberos</span>
+              <span class="finding-msg">Max password age: 42.00:00:00</span>
+            </div>
+            <div class="finding finding-high">
+              <span class="badge" style="background:#ea580c">HIGH</span>
+              <span class="finding-cat">Password &amp; Kerberos</span>
+              <span class="finding-msg">Account lockout threshold is 0 (disabled — brute force risk)</span>
+            </div>
+            <div class="finding finding-warning">
+              <span class="badge" style="background:#d97706">MEDIUM</span>
+              <span class="finding-cat">Computer Hygiene</span>
+              <span class="finding-msg">5 stale computer account(s) inactive &gt;90 days</span>
+            </div>
+            <div class="finding finding-warning">
+              <span class="badge" style="background:#d97706">MEDIUM</span>
+              <span class="finding-cat">DNS Health</span>
+              <span class="finding-msg">3 stale DNS record(s) found</span>
+            </div>
+            <div class="finding finding-high">
+              <span class="badge" style="background:#ea580c">HIGH</span>
+              <span class="finding-cat">Replication &amp; SYSVOL</span>
+              <span class="finding-msg">DCdiag reports 2 failure/error/warning(s)</span>
+            </div>
+    </div>
+
+    <!-- Scores -->
+    <div id="scores" class="card">
+      <div class="card-title">📈 Category Risk Scores</div>
+      
+        <div class="score-row">
+          <div class="score-label">User Accounts</div>
+          <div class="score-bar-wrap">
+            <div class="score-bar" style="width:30%;background:#ef4444"></div>
+          </div>
+          <div class="score-val score-bad">30/100 <small>(High Risk)</small></div>
+        </div>
+        <div class="score-row">
+          <div class="score-label">Privileged Groups</div>
+          <div class="score-bar-wrap">
+            <div class="score-bar" style="width:55%;background:#ef4444"></div>
+          </div>
+          <div class="score-val score-bad">55/100 <small>(High Risk)</small></div>
+        </div>
+        <div class="score-row">
+          <div class="score-label">Password &amp; Kerberos</div>
+          <div class="score-bar-wrap">
+            <div class="score-bar" style="width:70%;background:#f59e0b"></div>
+          </div>
+          <div class="score-val score-warn">70/100 <small>(Moderate Risk)</small></div>
+        </div>
+        <div class="score-row">
+          <div class="score-label">Computer Hygiene</div>
+          <div class="score-bar-wrap">
+            <div class="score-bar" style="width:70%;background:#f59e0b"></div>
+          </div>
+          <div class="score-val score-warn">70/100 <small>(Moderate Risk)</small></div>
+        </div>
+        <div class="score-row">
+          <div class="score-label">DNS Health</div>
+          <div class="score-bar-wrap">
+            <div class="score-bar" style="width:80%;background:#f59e0b"></div>
+          </div>
+          <div class="score-val score-warn">80/100 <small>(Moderate Risk)</small></div>
+        </div>
+        <div class="score-row">
+          <div class="score-label">GPO Health</div>
+          <div class="score-bar-wrap">
+            <div class="score-bar" style="width:100%;background:#22c55e"></div>
+          </div>
+          <div class="score-val score-good">100/100 <small>(Low Risk)</small></div>
+        </div>
+        <div class="score-row">
+          <div class="score-label">Replication &amp; SYSVOL</div>
+          <div class="score-bar-wrap">
+            <div class="score-bar" style="width:60%;background:#ef4444"></div>
+          </div>
+          <div class="score-val score-bad">60/100 <small>(High Risk)</small></div>
+        </div>
+    </div>
+
+    <!-- Search -->
+    <div class="search-wrap">
+      <input type="text" id="searchBox" placeholder="🔍 Search across all audit data..." />
+    </div>
+
+    <!-- Audit Sections -->
+    
+        <section id="General_Audit_Output" class="audit-section">
+          <h2>🗂️ General Audit Output</h2>
+          
+            <details class="file-block">
+              <summary>
+                <span class="file-name">ADComputerCount.txt</span>
+                <span class="file-size">4B</span>
+              </summary>
+              <div class="file-content"><pre>203</pre></div>
+            </details>
+            <details class="file-block">
+              <summary>
+                <span class="file-name">ADGroupCount.txt</span>
+                <span class="file-size">4B</span>
+              </summary>
+              <div class="file-content"><pre>142</pre></div>
+            </details>
+            <details class="file-block">
+              <summary>
+                <span class="file-name">ADUserCount.txt</span>
+                <span class="file-size">4B</span>
+              </summary>
+              <div class="file-content"><pre>347</pre></div>
+            </details>
+            <details class="file-block">
+              <summary>
+                <span class="file-name">ADUserCountDisabled.txt</span>
+                <span class="file-size">3B</span>
+              </summary>
+              <div class="file-content"><pre>58</pre></div>
+            </details>
+            <details class="file-block">
+              <summary>
+                <span class="file-name">ADUserCountEnable.txt</span>
+                <span class="file-size">4B</span>
+              </summary>
+              <div class="file-content"><pre>289</pre></div>
+            </details>
+            <details class="file-block">
+              <summary>
+                <span class="file-name">DCdiag.txt</span>
+                <span class="file-size">706B</span>
+              </summary>
+              <div class="file-content"><pre>Domain Controller Diagnosis
+
+Doing initial required tests
+
+   Testing server: Default-First-Site-Name\DC01
+
+      Starting test: Connectivity
+         ......................... DC01 passed test Connectivity
+
+      Starting test: Advertising
+         ......................... DC01 passed test Advertising
+
+      Starting test: FrsEvent
+         There are warning or error events within the last 24 hours after the
+         SYSVOL has been shared.
+         ......................... DC01 failed test FrsEvent
+
+      Starting test: Replications
+         ......................... DC01 passed test Replications
+
+      Starting test: SysVolCheck
+         ......................... DC01 passed test SysVolCheck</pre></div>
+            </details>
+        </section>
+        <section id="Additional_Security_Checks" class="audit-section">
+          <h2>🔒 Additional Security Checks</h2>
+          
+            <details class="file-block">
+              <summary>
+                <span class="file-name">DNS_StaleRecords.txt</span>
+                <span class="file-size">192B</span>
+              </summary>
+              <div class="file-content"><pre>Name: old-print-server.contoso.local | Type: A | IP: 10.0.1.45
+Name: legacy-web01.contoso.local     | Type: A | IP: 10.0.2.11
+Name: wks-decom01.contoso.local      | Type: A | IP: 192.168.5.22</pre></div>
+            </details>
+            <details class="file-block">
+              <summary>
+                <span class="file-name">GroupMembers_DomainAdmins.txt</span>
+                <span class="file-size">706B</span>
+              </summary>
+              <div class="file-content"><pre>GroupName         : Domain Admins
+DistinguishedName : CN=Administrator,CN=Users,DC=contoso,DC=local
+SamAccountName    : Administrator
+
+DistinguishedName : CN=John Smith,OU=IT,DC=contoso,DC=local
+SamAccountName    : jsmith
+
+DistinguishedName : CN=svc_deploy,OU=ServiceAccounts,DC=contoso,DC=local
+SamAccountName    : svc_deploy
+
+DistinguishedName : CN=Backup Admin,OU=IT,DC=contoso,DC=local
+SamAccountName    : backup_admin
+
+DistinguishedName : CN=Alice Johnson,OU=IT,DC=contoso,DC=local
+SamAccountName    : ajohnson
+
+DistinguishedName : CN=Old Admin,OU=Disabled,DC=contoso,DC=local
+SamAccountName    : old_admin
+
+DistinguishedName : CN=Temp Admin,OU=Temp,DC=contoso,DC=local
+SamAccountName    : temp_admin</pre></div>
+            </details>
+            <details class="file-block">
+              <summary>
+                <span class="file-name">GroupMembers_EnterpriseAdmins.txt</span>
+                <span class="file-size">226B</span>
+              </summary>
+              <div class="file-content"><pre>GroupName         : Enterprise Admins
+DistinguishedName : CN=Administrator,CN=Users,DC=contoso,DC=local
+SamAccountName    : Administrator
+
+DistinguishedName : CN=John Smith,OU=IT,DC=contoso,DC=local
+SamAccountName    : jsmith</pre></div>
+            </details>
+            <details class="file-block">
+              <summary>
+                <span class="file-name">KerberosPolicy.txt</span>
+                <span class="file-size">269B</span>
+              </summary>
+              <div class="file-content"><pre>MaxPasswordAge         : 42.00:00:00
+MinPasswordAge         : 1.00:00:00
+MinPasswordLength      : 8
+PasswordHistoryCount   : 24
+LockoutThreshold       : 0
+LockoutDuration        : 00:30:00
+LockoutObservationWindow: 00:30:00
+DistinguishedName      : DC=contoso,DC=local</pre></div>
+            </details>
+            <details class="file-block">
+              <summary>
+                <span class="file-name">StaleComputers_90Days.txt</span>
+                <span class="file-size">278B</span>
+              </summary>
+              <div class="file-content"><pre>CN=LAPTOP-SALES01,OU=Laptops,OU=Computers,DC=contoso,DC=local
+CN=DESKTOP-HR05,OU=Desktops,OU=Computers,DC=contoso,DC=local
+CN=WKS-LEGACY002,OU=Legacy,DC=contoso,DC=local
+CN=SRV-OLD-FILE,OU=Servers,DC=contoso,DC=local
+CN=LAPTOP-MKTG03,OU=Laptops,OU=Computers,DC=contoso,DC=local</pre></div>
+            </details>
+            <details class="file-block">
+              <summary>
+                <span class="file-name">WeakEncryptionAccounts.txt</span>
+                <span class="file-size">395B</span>
+              </summary>
+              <div class="file-content"><pre>DistinguishedName : CN=svc_backup,OU=ServiceAccounts,DC=contoso,DC=local
+SamAccountName    : svc_backup
+UserPrincipalName : svc_backup@contoso.local
+msDS-SupportedEncryptionTypes : 0x4 (DES_CBC_MD5)
+
+DistinguishedName : CN=svc_legacy,OU=OldAccounts,DC=contoso,DC=local
+SamAccountName    : svc_legacy
+UserPrincipalName : svc_legacy@contoso.local
+msDS-SupportedEncryptionTypes : 0x1 (DES_CBC_CRC)</pre></div>
+            </details>
+        </section>
+        <section id="Group_Policy_Configuration" class="audit-section">
+          <h2>📋 Group Policy Configuration</h2>
+          
+            <details class="file-block">
+              <summary>
+                <span class="file-name">GPOList.txt</span>
+                <span class="file-size">885B</span>
+              </summary>
+              <div class="file-content"><pre>DisplayName      : Default Domain Policy
+GpoStatus        : AllSettingsEnabled
+CreationTime     : 2018-03-15 09:12:00
+ModificationTime : 2024-11-20 14:30:00
+Id               : {31B2F340-016D-11D2-945F-00C04FB984F9}
+
+DisplayName      : Default Domain Controllers Policy
+GpoStatus        : AllSettingsEnabled
+CreationTime     : 2018-03-15 09:12:00
+ModificationTime : 2025-01-08 10:00:00
+Id               : {6AC1786C-016F-11D2-945F-00C04FB984F9}
+
+DisplayName      : Workstation Baseline Security
+GpoStatus        : AllSettingsEnabled
+CreationTime     : 2021-06-01 11:00:00
+ModificationTime : 2025-09-14 08:45:00
+Id               : {AABBCCDD-1122-3344-5566-778899AABBCC}
+
+DisplayName      : Password Policy - Users
+GpoStatus        : AllSettingsEnabled
+CreationTime     : 2022-01-10 09:00:00
+ModificationTime : 2025-12-01 12:00:00
+Id               : {DDEEFF00-1122-3344-5566-778899AABBCC}</pre></div>
+            </details>
+        </section>
+        <section id="OU_Structure___Delegation" class="audit-section">
+          <h2>🏢 OU Structure &amp; Delegation</h2>
+          
+            <details class="file-block">
+              <summary>
+                <span class="file-name">OUStructure.txt</span>
+                <span class="file-size">595B</span>
+              </summary>
+              <div class="file-content"><pre>DistinguishedName   : OU=Users,DC=contoso,DC=local
+Description         : All user accounts
+
+DistinguishedName   : OU=IT,OU=Users,DC=contoso,DC=local
+Description         : IT Department users
+
+DistinguishedName   : OU=HR,OU=Users,DC=contoso,DC=local
+Description         : Human Resources
+
+DistinguishedName   : OU=Computers,DC=contoso,DC=local
+Description         : All computer objects
+
+DistinguishedName   : OU=ServiceAccounts,DC=contoso,DC=local
+Description         : Service accounts
+
+DistinguishedName   : OU=Servers,OU=Computers,DC=contoso,DC=local
+Description         : Production servers</pre></div>
+            </details>
+        </section>
+        <section id="Service_Account_Analysis" class="audit-section">
+          <h2>⚙️ Service Account Analysis</h2>
+          
+            <details class="file-block">
+              <summary>
+                <span class="file-name">ServiceAccounts.txt</span>
+                <span class="file-size">562B</span>
+              </summary>
+              <div class="file-content"><pre>SamAccountName  : svc_backup
+Description     : Backup service account
+PasswordLastSet : 2023-01-15
+PasswordExpires : Never
+LastLogon       : 2026-03-30 02:00:00
+Enabled         : True
+
+SamAccountName  : svc_sql
+Description     : SQL Server service account
+PasswordLastSet : 2024-06-20
+PasswordExpires : Never
+LastLogon       : 2026-04-01 23:59:00
+Enabled         : True
+
+SamAccountName  : svc_deploy
+Description     : Deployment automation account
+PasswordLastSet : 2022-11-01
+PasswordExpires : Never
+LastLogon       : 2025-08-10 14:22:00
+Enabled         : True</pre></div>
+            </details>
+        </section>
+        <section id="Replication_Health___SYSVOL" class="audit-section">
+          <h2>🔄 Replication Health &amp; SYSVOL</h2>
+          
+            <details class="file-block">
+              <summary>
+                <span class="file-name">ReplicationStatus.txt</span>
+                <span class="file-size">444B</span>
+              </summary>
+              <div class="file-content"><pre>ShowRepl for DC=contoso,DC=local
+
+==== INBOUND NEIGHBORS ====
+DC=contoso,DC=local
+    Default-First-Site-Name\DC02 via RPC
+        DSA object GUID: 11223344-5566-7788-99aa-bbccddeeff00
+        Last attempt @ 2026-04-02 07:45:11 was successful.
+
+CN=Configuration,DC=contoso,DC=local
+    Default-First-Site-Name\DC02 via RPC
+        DSA object GUID: 11223344-5566-7788-99aa-bbccddeeff00
+        Last attempt @ 2026-04-02 07:45:08 was successful.</pre></div>
+            </details>
+        </section>
+        <section id="Domain_Configuration" class="audit-section">
+          <h2>🏠 Domain Configuration</h2>
+          
+            <details class="file-block">
+              <summary>
+                <span class="file-name">DomainControllers.txt</span>
+                <span class="file-size">489B</span>
+              </summary>
+              <div class="file-content"><pre>Name                : DC01
+Site                : Default-First-Site-Name
+IPv4Address         : 192.168.1.10
+OperatingSystem     : Windows Server 2022 Standard
+OperatingSystemVersion: 10.0 (20348)
+IsGlobalCatalog     : True
+IsReadOnly          : False
+
+Name                : DC02
+Site                : Branch-Site
+IPv4Address         : 10.10.1.10
+OperatingSystem     : Windows Server 2019 Standard
+OperatingSystemVersion: 10.0 (17763)
+IsGlobalCatalog     : True
+IsReadOnly          : False</pre></div>
+            </details>
+            <details class="file-block">
+              <summary>
+                <span class="file-name">DomainInfo.txt</span>
+                <span class="file-size">336B</span>
+              </summary>
+              <div class="file-content"><pre>Forest               : contoso.local
+DomainMode           : Windows2016Domain
+DNSRoot              : contoso.local
+NetBIOSName          : CONTOSO
+InfrastructureMaster : dc01.contoso.local
+PDCEmulator          : dc01.contoso.local
+RIDMaster            : dc01.contoso.local
+DomainSID            : S-1-5-21-1234567890-987654321-1122334455</pre></div>
+            </details>
+        </section>
+        <section id="Forest___Schema" class="audit-section">
+          <h2>🌲 Forest &amp; Schema</h2>
+          
+            <details class="file-block">
+              <summary>
+                <span class="file-name">ForestInfo.txt</span>
+                <span class="file-size">340B</span>
+              </summary>
+              <div class="file-content"><pre>Name              : contoso.local
+ForestMode        : Windows2016Forest
+SchemaMaster      : dc01.contoso.local
+DomainNamingMaster: dc01.contoso.local
+RootDomain        : contoso.local
+Domains           : {contoso.local}
+Sites             : {Default-First-Site-Name, Branch-Site}
+GlobalCatalogs    : {dc01.contoso.local, dc02.contoso.local}</pre></div>
+            </details>
+        </section>
+
+  </main>
+</div>
+
+<script>
+  const box = document.getElementById('searchBox');
+  box.addEventListener('input', function() {
+    const q = this.value.toLowerCase().trim();
+    document.querySelectorAll('.file-block').forEach(d => {
+      if (!q) { d.style.display = ''; return; }
+      const matches = d.innerText.toLowerCase().includes(q);
+      d.style.display = matches ? '' : 'none';
+      if (matches) d.open = true;
+    });
+    document.querySelectorAll('.audit-section').forEach(s => {
+      if (!q) { s.style.display = ''; return; }
+      const visible = Array.from(s.querySelectorAll('.file-block')).some(d => d.style.display !== 'none');
+      s.style.display = visible ? '' : 'none';
+    });
+  });
+</script>
+
+</body>
+</html>
